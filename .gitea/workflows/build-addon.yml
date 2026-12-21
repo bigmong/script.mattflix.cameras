@@ -1,0 +1,303 @@
+name: Build and Publish Kodi Addon
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "repo_output/**"
+      - ".gitea/**"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'What do you want to build/publish?'
+        required: true
+        type: choice
+        default: 'publish'
+        options:
+          - 'publish'
+          - 'dev'
+
+jobs:
+  # ---------------------------------------------------------------
+  # On push only: decide whether addon.xml's version is new (no stable release for it yet)
+  # -- if so, this push goes straight to JOB 2 (publish) instead of another dev build.
+  # 0.x versions always get a dev build (see the check below).
+  # ---------------------------------------------------------------
+  detect_version:
+    if: github.event_name == 'push'
+    runs-on: core01
+    outputs:
+      already_published: ${{ steps.check.outputs.already_published }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: check
+        env:
+          # Gitea's API address (ending /api/v1) from the user-level variable GIT_API (GITEA_* names are reserved);
+          # the LAN address on purpose, so releases don't depend on Traefik.
+          GITEA_API: ${{ vars.GIT_API }}
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$GITEA_API" == http* ]] || { echo "GIT_API is not set -- add it under Gitea User Settings -> Actions -> Variables"; exit 1; }
+          VERSION=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('addon.xml').getroot().attrib['version'])")
+
+          # 0.x versions are development builds: a push never publishes them, so a new addon
+          # can carry this workflow from its first commit without its first push landing on
+          # public GitHub, repository.mattflix and every box. Bumping to 1.0.0 is the first
+          # release. (A manual run with target "publish" still publishes a 0.x version.)
+          # "already_published=true" below just means "make a dev build".
+          if [[ "$VERSION" == 0.* ]]; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "v${VERSION} is a 0.x development version -- this push is a dev build, never a release."
+            exit 0
+          fi
+
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: token ${GITEA_TOKEN}" \
+            "${GITEA_API}/repos/${REPO_SLUG}/releases/tags/v${VERSION}")
+
+          if [ "$STATUS" = "200" ]; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "v${VERSION} already has a stable release -- this push is a dev build."
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+            echo "v${VERSION} has no stable release yet -- this push will publish it directly."
+          fi
+
+  # ---------------------------------------------------------------
+  # JOB 1: DEV - Zip Plugin & Create Gitea Pre-Release (Push at an already-published
+  # version, or Manual 'dev')
+  # ---------------------------------------------------------------
+  dev-release:
+    needs: detect_version
+    if: |
+      always() &&
+      ((github.event_name == 'push' && needs.detect_version.outputs.already_published == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.target == 'dev'))
+    runs-on: core01
+    env:
+      REPO_NAME: ${{ github.event.repository.name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse Version
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('addon.xml').getroot().attrib['version'])")
+          echo "ADDON_VERSION=$VERSION" >> $GITHUB_ENV
+
+      - name: Determine Next Dev Build Number
+        shell: bash
+        env:
+          # Gitea's API address (ending /api/v1) from the user-level variable GIT_API (GITEA_* names are reserved);
+          # the LAN address on purpose, so releases don't depend on Traefik.
+          GITEA_API: ${{ vars.GIT_API }}
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$GITEA_API" == http* ]] || { echo "GIT_API is not set -- add it under Gitea User Settings -> Actions -> Variables"; exit 1; }
+          BASE_TAG="v${ADDON_VERSION}-dev"
+          echo "BASE_TAG=$BASE_TAG" >> $GITHUB_ENV
+
+          # Every dev build for this addon version gets its own tag (BASE_TAG.N) so
+          # re-running at the same version never collides with a prior release/tag.
+          # Resets automatically once addon.xml's version bumps, since BASE_TAG changes.
+          NEXT=$(curl -fsS -H "Authorization: token ${GITEA_TOKEN}" \
+            "${GITEA_API}/repos/${REPO_SLUG}/releases?limit=50" \
+            | BASE_TAG="$BASE_TAG" python3 -c "import json, os, re, sys; base_tag = os.environ['BASE_TAG']; pattern = re.compile(rf'^{re.escape(base_tag)}\.(\d+)\$'); releases = json.load(sys.stdin); nums = [int(m.group(1)) for r in releases for m in [pattern.match(r.get('tag_name', ''))] if m]; print(max(nums, default=0) + 1)")
+          echo "DEV_BUILD=$NEXT" >> $GITHUB_ENV
+          echo "DEV_TAG=${BASE_TAG}.${NEXT}" >> $GITHUB_ENV
+          echo "Next dev tag: ${BASE_TAG}.${NEXT}"
+
+      - name: Build Zip Archive
+        run: |
+          set -euo pipefail
+
+          mkdir -p staging/$REPO_NAME
+          rsync -av \
+            --exclude='staging' \
+            --exclude='.git' \
+            --exclude='.gitea' \
+            --exclude='.github' \
+            --exclude='repo_output' \
+            ./ staging/$REPO_NAME/
+
+          # Filename itself carries the dev build number (not just the release tag) so a
+          # stale cached/downloaded copy is never mistaken for the latest build.
+          ZIP_NAME="${REPO_NAME}-${ADDON_VERSION}-dev.${DEV_BUILD}"
+          echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
+
+          cd staging
+          python3 -c "import shutil; shutil.make_archive('../${ZIP_NAME}', 'zip', '.', '${REPO_NAME}')"
+          cd ..
+
+          echo "Created ${ZIP_NAME}.zip"
+
+      - name: Create Gitea Dev Pre-Release (Plugin Only)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.DEV_TAG }}
+          name: Dev Build ${{ env.DEV_TAG }}
+          prerelease: true
+          files: ${{ env.ZIP_NAME }}.zip
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ---------------------------------------------------------------
+  # JOB 2: PUBLISH - Release Plugin to Gitea, then trigger repository.mattflix to rebuild
+  # itself (it checks out this repo fresh and handles the rest: zipping, addons.xml, and
+  # pushing/releasing to GitHub). See repository.mattflix/repo_generator.py. Runs on a
+  # push that bumps addon.xml's version (auto-detected), or Manual 'publish'.
+  # ---------------------------------------------------------------
+  publish:
+    needs: detect_version
+    if: |
+      always() &&
+      ((github.event_name == 'push' && needs.detect_version.outputs.already_published == 'false') ||
+       (github.event_name == 'workflow_dispatch' && inputs.target == 'publish'))
+    runs-on: core01
+    env:
+      REPO_NAME: ${{ github.event.repository.name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build Plugin Zip
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('addon.xml').getroot().attrib['version'])")
+          echo "ADDON_VERSION=$VERSION" >> $GITHUB_ENV
+
+          mkdir -p staging/$REPO_NAME
+          rsync -av \
+            --exclude='staging' \
+            --exclude='.git' \
+            --exclude='.gitea' \
+            --exclude='.github' \
+            ./ staging/$REPO_NAME/
+
+          cd staging
+          python3 -c "import shutil; shutil.make_archive('../${REPO_NAME}-${VERSION}', 'zip', '.', '${REPO_NAME}')"
+          cd ..
+
+      - name: Delete Existing Release (if re-publishing same version)
+        env:
+          # Gitea's API address (ending /api/v1) from the user-level variable GIT_API (GITEA_* names are reserved);
+          # the LAN address on purpose, so releases don't depend on Traefik.
+          GITEA_API: ${{ vars.GIT_API }}
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$GITEA_API" == http* ]] || { echo "GIT_API is not set -- add it under Gitea User Settings -> Actions -> Variables"; exit 1; }
+          TAG="v${ADDON_VERSION}"
+
+          # action-gh-release's "found existing release, delete old asset, re-upload" path
+          # 404s against this Gitea instance -- so if a release already exists for this tag
+          # (re-publishing without bumping the version), delete it outright first and let the
+          # action always do a clean create instead.
+          RESPONSE=$(curl -s -H "Authorization: token ${GITEA_TOKEN}" "${GITEA_API}/repos/${REPO_SLUG}/releases/tags/${TAG}")
+          RELEASE_ID=$(echo "$RESPONSE" | python3 -c "import json, sys; d = json.load(sys.stdin); print(d.get('id', '') if isinstance(d, dict) else '')" 2>/dev/null || echo "")
+
+          if [ -n "$RELEASE_ID" ]; then
+            echo "Deleting existing release id=$RELEASE_ID for tag $TAG"
+            curl -fsS -X DELETE -H "Authorization: token ${GITEA_TOKEN}" "${GITEA_API}/repos/${REPO_SLUG}/releases/${RELEASE_ID}"
+          fi
+          curl -s -X DELETE -H "Authorization: token ${GITEA_TOKEN}" "${GITEA_API}/repos/${REPO_SLUG}/tags/${TAG}" >/dev/null || true
+
+      - name: Create Gitea Stable Release & Attach Plugin Zip
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.ADDON_VERSION }}
+          name: Release v${{ env.ADDON_VERSION }}
+          prerelease: false
+          files: ${{ env.REPO_NAME }}-${{ env.ADDON_VERSION }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clean up dev pre-releases now that a stable release exists
+        env:
+          # Gitea's API address (ending /api/v1) from the user-level variable GIT_API (GITEA_* names are reserved);
+          # the LAN address on purpose, so releases don't depend on Traefik.
+          GITEA_API: ${{ vars.GIT_API }}
+          GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$GITEA_API" == http* ]] || { echo "GIT_API is not set -- add it under Gitea User Settings -> Actions -> Variables"; exit 1; }
+          # A stable release supersedes every dev pre-release before it -- clear them
+          # out (release + tag) so only stable releases remain in the release list.
+          curl -fsS -H "Authorization: token ${GITEA_TOKEN}" "${GITEA_API}/repos/${REPO_SLUG}/releases?limit=50" \
+            | python3 -c "import json, sys; releases = json.load(sys.stdin); [print(r['id'], r['tag_name']) for r in releases if r.get('prerelease')]" \
+            | while read -r id tag; do
+                echo "Deleting dev release id=$id tag=$tag"
+                curl -fsS -X DELETE -H "Authorization: token ${GITEA_TOKEN}" "${GITEA_API}/repos/${REPO_SLUG}/releases/${id}"
+                curl -s -X DELETE -H "Authorization: token ${GITEA_TOKEN}" "${GITEA_API}/repos/${REPO_SLUG}/tags/${tag}" >/dev/null || true
+              done
+
+      - name: Sync source to GitHub mirror
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          # GitHub owner, from the Gitea user-level variable GH_USER. The mirror is
+          # github.com/<GH_USER>/<this repo's Gitea name>, so this step works unchanged in
+          # any addon repo that copies this workflow.
+          GH_USER: ${{ vars.GH_USER }}
+        run: |
+          set -euo pipefail
+          : "${GH_USER:?GH_USER is not set -- add it under Gitea User Settings -> Actions -> Variables}"
+          git config user.name "Gitea Actions Bot"
+          git config user.email "actions@gitea.local"
+
+          SRC=$(git rev-parse HEAD)
+          MSG=$(git log -1 --pretty=%B)
+
+          # staging/ and the built zip are leftover build artifacts from earlier in this
+          # job (already attached to the Gitea release) -- neither is gitignored, so
+          # `git add -A` would otherwise sweep them into the mirror commit too.
+          rm -rf staging "${REPO_NAME}-${ADDON_VERSION}.zip"
+
+          git remote add github "https://${GH_TOKEN}@github.com/${GH_USER}/${REPO_NAME}.git"
+
+          # Build on top of GitHub's existing history rather than replacing it, so each
+          # published version stays its own commit with the message it landed with.
+          if git fetch github main; then
+            git checkout -B mirror FETCH_HEAD
+          else
+            git checkout --orphan mirror   # first-ever push: no remote history yet
+            git rm -rf --cached . >/dev/null
+          fi
+
+          # Overlay this repo's source tree, minus .gitea/ (Gitea-only CI config).
+          git checkout "$SRC" -- . ':(exclude).gitea'
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to mirror."
+          else
+            git commit -q -m "$MSG"
+            git push github mirror:main
+          fi
+
+      # repository.mattflix syncs itself to GitHub via its own .gitea/workflows/mirror.yml,
+      # so there's nothing to mirror here -- this dispatch is what makes it regenerate the
+      # zips/addons.xml and re-pin this addon to the release published above.
+      - name: Trigger repository.mattflix rebuild on GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          GH_USER: ${{ vars.GH_USER }}
+        run: |
+          set -euo pipefail
+          : "${GH_USER:?GH_USER is not set -- add it under Gitea User Settings -> Actions -> Variables}"
+          curl -fsS -X POST \
+            "https://api.github.com/repos/${GH_USER}/repository.mattflix/dispatches" \
+            -H "Authorization: token ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -d "{\"event_type\": \"update\", \"client_payload\": {\"module\": \"${REPO_NAME}\", \"version\": \"${ADDON_VERSION}\"}}"

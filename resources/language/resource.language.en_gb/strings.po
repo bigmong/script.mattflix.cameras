@@ -1,0 +1,130 @@
+# Kodi Media Center language file
+# Addon Name: MattFlix Cameras
+# Addon id: script.mattflix.cameras
+# Addon Provider: bigmong
+msgid ""
+msgstr ""
+
+msgctxt "#32000"
+msgid "Home Assistant"
+msgstr ""
+
+msgctxt "#32001"
+msgid "Home Assistant URL"
+msgstr ""
+
+msgctxt "#32002"
+msgid "The address this box uses to reach Home Assistant, for example http://homeassistant.local:8123"
+msgstr ""
+
+msgctxt "#32003"
+msgid "Access token"
+msgstr ""
+
+msgctxt "#32004"
+msgid "A Home Assistant long-lived access token. Create one in Home Assistant under your profile, Security tab."
+msgstr ""
+
+msgctxt "#32010"
+msgid "Popup"
+msgstr ""
+
+msgctxt "#32011"
+msgid "Show for (seconds)"
+msgstr ""
+
+msgctxt "#32012"
+msgid "How long the popup stays up. Another trigger while it is showing keeps it up longer."
+msgstr ""
+
+msgctxt "#32013"
+msgid "Refresh every (seconds)"
+msgstr ""
+
+msgctxt "#32014"
+msgid "How often a new picture is fetched while the popup is up."
+msgstr ""
+
+msgctxt "#32015"
+msgid "Position"
+msgstr ""
+
+msgctxt "#32016"
+msgid "Which corner of the screen the popup appears in."
+msgstr ""
+
+msgctxt "#32017"
+msgid "Top left"
+msgstr ""
+
+msgctxt "#32018"
+msgid "Top right"
+msgstr ""
+
+msgctxt "#32019"
+msgid "Bottom left"
+msgstr ""
+
+msgctxt "#32020"
+msgid "Bottom right"
+msgstr ""
+
+msgctxt "#32021"
+msgid "Width (% of screen)"
+msgstr ""
+
+msgctxt "#32022"
+msgid "How wide the popup is, as a percentage of the screen width."
+msgstr ""
+
+msgctxt "#32023"
+msgid "Show camera name and time"
+msgstr ""
+
+msgctxt "#32024"
+msgid "Shows a line under the picture with the camera's name, why it popped up (if the trigger says, e.g. Person or Car) and the time of the last picture, so you can tell it is live."
+msgstr ""
+
+msgctxt "#32025"
+msgid "Time format"
+msgstr ""
+
+msgctxt "#32026"
+msgid "How the time under the picture is shown. Kodi's regional setting follows Settings, Interface, Regional."
+msgstr ""
+
+msgctxt "#32027"
+msgid "Kodi's regional setting"
+msgstr ""
+
+msgctxt "#32028"
+msgid "12-hour"
+msgstr ""
+
+msgctxt "#32029"
+msgid "24-hour"
+msgstr ""
+
+msgctxt "#32030"
+msgid "Set the Home Assistant URL and access token in the addon settings to see live cameras"
+msgstr ""
+
+msgctxt "#32031"
+msgid "Couldn't get a picture from {0}. Check the log for details."
+msgstr ""
+
+msgctxt "#32032"
+msgid "Show which camera?"
+msgstr ""
+
+msgctxt "#32033"
+msgid "Test image (not a live camera)"
+msgstr ""
+
+msgctxt "#32034"
+msgid "Couldn't get the camera list from Home Assistant. Check the URL and access token."
+msgstr ""
+
+msgctxt "#32035"
+msgid "Test image"
+msgstr ""

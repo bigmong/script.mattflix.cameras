@@ -1,0 +1,18 @@
+.env
+*.env
+secrets/
+*.log
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# The pytest suite is kept local, not committed -- same as plugin.video.mattflix.helper -- so it
+# never has to be excluded from the published addon zip. It lives at tests/ and runs with
+# `/mnt/python/venv/bin/python -m pytest` from this directory. Nothing in the addon depends on
+# it, but it is NOT recreated by a fresh clone.
+tests/
+pytest.ini
+
+# Design notes and plans for this repo live in Trilium (Notes -> "Kodi camera popup addon
+# (plan)"). Nothing of that kind should be created here.

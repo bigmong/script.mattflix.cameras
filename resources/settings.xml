@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Setting ids are read by default.py (SETTING_IDS) and written by homelab-iac's
+     kodi/deploy.py on a fresh box; keep the ids in step with both. There is no camera
+     setting on purpose: HA names the camera in each trigger, and opening the addon from
+     the menu shows a picker. Popup comes first: opening the settings lands on toggles
+     and sliders rather than the URL and token text boxes, which deploy.py fills in. -->
+<settings version="1">
+    <section id="script.mattflix.cameras">
+        <category id="popup" label="32010">
+            <group id="1">
+                <setting id="duration" type="integer" label="32011" help="32012">
+                    <level>0</level>
+                    <default>20</default>
+                    <constraints>
+                        <minimum>5</minimum>
+                        <step>5</step>
+                        <maximum>120</maximum>
+                    </constraints>
+                    <control type="slider" format="integer">
+                        <popup>true</popup>
+                    </control>
+                </setting>
+                <setting id="refresh" type="integer" label="32013" help="32014">
+                    <level>0</level>
+                    <default>1</default>
+                    <constraints>
+                        <minimum>1</minimum>
+                        <step>1</step>
+                        <maximum>5</maximum>
+                    </constraints>
+                    <control type="slider" format="integer">
+                        <popup>true</popup>
+                    </control>
+                </setting>
+                <setting id="corner" type="string" label="32015" help="32016">
+                    <level>0</level>
+                    <default>top_right</default>
+                    <constraints>
+                        <options>
+                            <option label="32017">top_left</option>
+                            <option label="32018">top_right</option>
+                            <option label="32019">bottom_left</option>
+                            <option label="32020">bottom_right</option>
+                        </options>
+                    </constraints>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="width" type="integer" label="32021" help="32022">
+                    <level>0</level>
+                    <default>30</default>
+                    <constraints>
+                        <minimum>15</minimum>
+                        <step>5</step>
+                        <maximum>60</maximum>
+                    </constraints>
+                    <control type="slider" format="integer">
+                        <popup>true</popup>
+                    </control>
+                </setting>
+                <setting id="show_label" type="boolean" label="32023" help="32024">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="time_format" type="string" label="32025" help="32026">
+                    <level>0</level>
+                    <default>kodi</default>
+                    <constraints>
+                        <options>
+                            <option label="32027">kodi</option>
+                            <option label="32028">12h</option>
+                            <option label="32029">24h</option>
+                        </options>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="enable" setting="show_label">true</dependency>
+                    </dependencies>
+                    <control type="spinner" format="string"/>
+                </setting>
+            </group>
+        </category>
+        <category id="connection" label="32000">
+            <group id="1">
+                <setting id="ha_url" type="string" label="32001" help="32002">
+                    <level>0</level>
+                    <default/>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string">
+                        <heading>32001</heading>
+                    </control>
+                </setting>
+                <setting id="ha_token" type="string" label="32003" help="32004">
+                    <level>0</level>
+                    <default/>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string">
+                        <heading>32003</heading>
+                        <hidden>true</hidden>
+                    </control>
+                </setting>
+            </group>
+        </category>
+    </section>
+</settings>

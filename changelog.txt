@@ -1,0 +1,13 @@
+v1.0.0 (2026-12-21)
+- First release. Pops a Home Assistant camera up in a corner of the screen for a few
+  seconds, over whatever is playing, refreshed about once a second. Meant to be run by a
+  Home Assistant automation -- for example when someone comes up the driveway.
+- The popup is labelled with the camera's name, why it opened (if the automation says,
+  e.g. "Person" or "Car") and the time. The clock follows Kodi's regional setting, or can
+  be set to 12 or 24 hour.
+- A new trigger while it's showing keeps it up for the full time again rather than adding
+  to it or opening a second window. Any remote button closes it early.
+- Open it from Program add-ons to look at any Home Assistant camera, or at a test image to
+  check where the popup sits and how big it is.
+- Settings: how long it stays up, how often it refreshes, which corner, how wide, whether
+  to show the label, and the Home Assistant address and access token.

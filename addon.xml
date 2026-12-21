@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="script.mattflix.cameras" name="MattFlix Cameras" version="1.0.0" provider-name="bigmong">
+    <requires>
+        <!-- 3.0.1 = Kodi 21 Omega, same floor as plugin.video.mattflix.helper. -->
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="script.module.requests" version="2.22.0"/>
+    </requires>
+    <!-- "executable" lists it under Program add-ons, which is where kodi/deploy.py installs it
+         from, and lets it be opened from the menu: run with no arguments it lists HA's
+         cameras and a test image to pick from. Home Assistant runs it with arguments via JSON-RPC
+         Addons.ExecuteAddon. -->
+    <extension point="xbmc.python.script" library="default.py">
+        <provides>executable</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Pops a Home Assistant camera up in a corner of the screen, over whatever is playing</summary>
+        <description lang="en_GB">
+            Shows a small picture-in-picture window of any Home Assistant camera in a corner of
+            the screen for a few seconds, refreshed about once a second, while playback carries
+            on underneath. Meant to be triggered by a Home Assistant automation -- for example
+            when someone comes up the driveway -- through Kodi's JSON-RPC interface.
+
+            The popup is labelled with the camera's name, why it opened (if the automation
+            says, e.g. Person or Car) and the time. Any remote button closes it early. A new
+            trigger while it's showing keeps it up longer instead of opening a second window.
+            Open it from Program add-ons to pick any Home Assistant camera to look at, or a
+            test image to check the popup itself.
+
+            The corner, size, how long it stays up and the clock format are all in the
+            settings, along with the Home Assistant address and a long-lived access token,
+            which it needs to work.
+        </description>
+        <news>v1.0.0 (2026-12-21)
+- First release: a Home Assistant camera pops up in a corner over whatever is playing,
+  labelled with the camera, the reason and the time. Open it from Program add-ons to look
+  at any camera or a test image.
+        </news>
+        <platform>all</platform>
+        <license>MIT</license>
+        <source>https://github.com/bigmong/script.mattflix.cameras</source>
+        <assets>
+            <icon>icon.jpg</icon>
+        </assets>
+    </extension>
+</addon>
