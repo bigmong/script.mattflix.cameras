@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.mattflix.cameras" name="MattFlix Cameras" version="1.0.0" provider-name="bigmong">
+<addon id="script.mattflix.cameras" name="MattFlix Cameras" version="1.0.1" provider-name="bigmong">
     <requires>
         <!-- 3.0.1 = Kodi 21 Omega, same floor as plugin.video.mattflix.helper. -->
         <import addon="xbmc.python" version="3.0.1"/>
@@ -22,7 +22,8 @@
 
             The popup is labelled with the camera's name, why it opened (if the automation
             says, e.g. Person or Car) and the time. Any remote button closes it early. A new
-            trigger while it's showing keeps it up longer instead of opening a second window.
+            trigger while it's showing keeps it up longer instead of opening a second window,
+            and switches it over if the trigger is for a different camera.
             Open it from Program add-ons to pick any Home Assistant camera to look at, or a
             test image to check the popup itself.
 
@@ -30,7 +31,12 @@
             settings, along with the Home Assistant address and a long-lived access token,
             which it needs to work.
         </description>
-        <news>v1.0.0 (2026-12-21)
+        <news>v1.0.1 (2026-12-23)
+- Fixed: a trigger for a different camera now switches the popup to that camera.
+- Fixed: a trigger straight after closing the popup could be ignored.
+- Fixed: a slow first picture no longer uses up the popup's time.
+
+v1.0.0 (2026-12-21)
 - First release: a Home Assistant camera pops up in a corner over whatever is playing,
   labelled with the camera, the reason and the time. Open it from Program add-ons to look
   at any camera or a test image.

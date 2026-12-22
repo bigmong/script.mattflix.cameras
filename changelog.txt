@@ -1,3 +1,14 @@
+v1.0.1 (2026-12-23)
+- Fixed: a trigger for a different camera while the popup is up now switches it to that
+  camera. It used to stay on the first camera's picture but show the new trigger's reason.
+- Fixed: a trigger straight after you close the popup could be ignored. It now opens a new
+  one.
+- Fixed: a slow first picture used up some of the popup's time, and could make a short one
+  close as soon as it appeared. The time now counts from when the popup shows.
+- Fixed: a duration or width sent as "45.0" was ignored and the setting's default used
+  instead.
+- Fixed: the system clock being moved back could, rarely, stop popups from opening.
+
 v1.0.0 (2026-12-21)
 - First release. Pops a Home Assistant camera up in a corner of the screen for a few
   seconds, over whatever is playing, refreshed about once a second. Meant to be run by a

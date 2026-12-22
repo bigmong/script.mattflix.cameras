@@ -59,10 +59,11 @@ def parse_args(argv: list[str]) -> dict[str, str]:
 
 
 def _number(value, default, lo, hi, cast):
-    """Parses value with cast and clamps it to [lo, hi]; anything unparseable -> default."""
+    """Parses value and clamps it to [lo, hi]; anything unparseable -> default. Goes through
+    float first so a whole number written as "45.0", which HA templates produce, still counts."""
     try:
-        number = cast(str(value).strip())
-    except (TypeError, ValueError):
+        number = cast(float(str(value).strip()))
+    except (TypeError, ValueError, OverflowError):
         return default
     return max(lo, min(hi, number))
 
@@ -230,9 +231,12 @@ def _as_float(value: str) -> float:
 def is_running(heartbeat: str, now: float) -> bool:
     """True if another copy of the script is showing a popup right now. Kodi runs every
     trigger in its own interpreter, so they can only see each other through window
-    properties; the heartbeat keeps a crashed copy from blocking popups forever."""
+    properties; the heartbeat keeps a crashed copy from blocking popups forever.
+
+    A heartbeat well in the future is stale too: the clock was moved back since it was
+    written. A slightly future one is normal, as the other copy may beat just after `now`."""
     beat = _as_float(heartbeat)
-    return beat > 0 and now - beat < HEARTBEAT_STALE_S
+    return beat > 0 and abs(now - beat) < HEARTBEAT_STALE_S
 
 
 def extended_deadline(current_until: str, now: float, duration: int) -> float:
